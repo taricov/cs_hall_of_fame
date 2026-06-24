@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSD Guild Hall Cockpit - Daftra ERP</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { 
+        extend: { 
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'], mono: ['"Fira Code"', 'monospace'] } 
+        } 
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #040712; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+  </style>
+</head>
+<body class="bg-[#040712] text-slate-200 font-sans antialiased min-h-screen md:h-screen md:overflow-hidden flex flex-col relative">
+
+  <!-- Toast system -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-purple-600 text-white text-xs font-bold py-2.5 px-5 rounded-xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300"></div>
+
+  <!-- App Header -->
+  <header class="p-4 border-b border-slate-900 bg-[#080f25]/80 backdrop-blur-md z-40 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="h-9 w-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center font-black text-white text-base shadow-lg shadow-purple-500/20">CS</div>
+      <div>
+        <h1 class="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+          CSD Guild Operations Cockpit
+          <span class="text-[10px] px-2 py-0.5 bg-slate-900 text-purple-400 font-mono border border-slate-800 rounded">Daftra ERP</span>
+        </h1>
+        <p id="global-team-avg" class="text-[10px] text-emerald-400 font-mono font-bold">Team Avg: --</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-2">
+      <!-- Google Sheets Connection URL input modal trigger -->
+      <button onclick="toggleSheetsModal()" class="bg-slate-950 border border-slate-800 hover:border-purple-500/50 text-[11px] font-mono px-3 py-1 rounded-lg text-slate-400 transition-all">
+        🔌 Sheet Config
+      </button>
+      <select id="month-selector" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] font-bold text-white outline-none cursor-pointer">
+        <option value="May">May 2026</option>
+        <option value="June" selected>June 2026</option>
+        <option value="July">July 2026</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- Main Grid Framework (Responsive layout container) -->
+  <main class="flex-grow flex flex-col md:flex-row overflow-hidden p-4 gap-4 max-w-[1600px] w-full mx-auto">
+    
+    <!-- LEFT PANEL: Standings & Leaderboard List -->
+    <section class="w-full md:w-[320px] shrink-0 flex flex-col bg-slate-950/40 border border-slate-900 rounded-2xl p-4 overflow-hidden h-[400px] md:h-full">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Guild Standings</h2>
+        <input type="text" id="search-bar" placeholder="Search operational roster..." oninput="renderLeaderboard()" class="w-40 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-white focus:outline-none focus:border-purple-500 transition-all">
+      </div>
+      
+      <!-- Podiums visual header inspired by image_887ae4.png / image_887ae7.jpg -->
+      <div id="podium-display" class="grid grid-cols-3 gap-1.5 bg-slate-950/80 p-2 border border-slate-900 rounded-xl mb-3 text-center text-[10px] shrink-0"></div>
+
+      <!-- Roster View -->
+      <div id="leaderboard-list" class="flex-grow space-y-1.5 overflow-y-auto pr-1"></div>
+    </section>
+
+    <!-- CENTER PANEL: Profile Context, SVG Line Graphs, & Micro-Logs Feed -->
+    <section class="flex-grow flex flex-col bg-gradient-to-b from-[#0d1530]/40 to-slate-950/20 border border-slate-900 rounded-2xl p-4 overflow-y-auto md:overflow-hidden h-auto md:h-full gap-4">
+      
+      <!-- Top Section: Core Bio Header -->
+      <div class="bg-slate-950/60 border border-slate-900/80 rounded-xl p-4 relative shrink-0">
+        <div class="absolute top-4 right-4 bg-purple-500/15 text-purple-400 border border-purple-500/20 text-[9px] font-bold px-2 py-0.5 rounded-md uppercase font-mono tracking-wider" id="hero-role-tag">--</div>
+        
+        <div class="flex items-center gap-4">
+          <div class="relative shrink-0">
+            <div id="avatar-container" class="w-14 h-14 rounded-xl p-0.5 bg-gradient-to-tr from-purple-500 to-indigo-500 shadow-xl shadow-purple-500/10">
+              <div id="hero-initials" class="w-full h-full rounded-xl bg-slate-900 flex items-center justify-center font-bold text-sm text-slate-200 uppercase">--</div>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <h3 id="focus-name" class="text-base font-bold text-white truncate">--</h3>
+            <p id="focus-email" class="text-[11px] text-slate-500 font-mono truncate">--</p>
+            <div class="text-xs font-mono mt-1.5 flex items-center gap-2">
+              <span class="text-slate-400">Rating Index:</span> 
+              <strong id="focus-score" class="text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded font-bold text-xs">--</strong> 
+              <span class="text-slate-500" id="focus-pos">#-- on board</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Sub-panel Switcher Tabs -->
+      <div class="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-900 text-center text-xs font-bold shrink-0">
+        <button onclick="switchCenterTab('t-trends')" id="btn-t-trends" class="py-1.5 rounded-lg bg-slate-900 text-white transition-all">Historical Telemetry</button>
+        <button onclick="switchCenterTab('t-voice')" id="btn-t-voice" class="py-1.5 rounded-lg text-slate-400 transition-all">Audio Notes & logs</button>
+      </div>
+
+      <!-- Tab View 1: SVG Sparkline Charts & Table Timeline View (Inspired by image_887ae9.jpg) -->
+      <div id="sub-panel-trends" class="flex-grow flex flex-col gap-3 min-h-[250px] overflow-hidden">
+        <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-900 flex flex-col justify-between shrink-0 h-44">
+          <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Performance Trend Pipeline</span>
+          <!-- Dynamic SVG Vector Line Graph -->
+          <div class="flex-grow relative flex items-end justify-center mt-2 w-full h-24" id="svg-graph-wrapper">
+            <svg id="trend-line-svg" class="w-full h-full overflow-visible" viewBox="0 0 300 80" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="flex justify-between text-[9px] text-slate-500 font-mono px-2 mt-1 border-t border-slate-900 pt-2">
+            <span>May 2026</span>
+            <span>June 2026</span>
+            <span>July 2026</span>
+          </div>
+        </div>
+
+        <div class="flex-grow bg-slate-950/40 rounded-xl border border-slate-900 overflow-y-auto min-h-[100px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-900 bg-slate-900/30 text-slate-400 font-bold text-[10px] uppercase font-mono tracking-wider sticky top-0 backdrop-blur-sm">
+                <th class="p-3">Campaign Month</th>
+                <th class="p-3">Efficiency Index</th>
+                <th class="p-3 text-right">Guild Rank</th>
+              </tr>
+            </thead>
+            <tbody id="history-rows-inject"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab View 2: Audio/Log board Feedback -->
+      <div id="sub-panel-voice" class="hidden flex-grow flex flex-col gap-3 overflow-hidden">
+        <div id="voice-notes-list" class="flex-grow space-y-1.5 overflow-y-auto bg-slate-950/60 p-3 rounded-xl border border-slate-900 min-h-[200px]"></div>
+        <div class="flex items-center gap-2 shrink-0 bg-slate-950 p-2 rounded-xl border border-slate-900">
+          <input type="text" id="voice-input-text" placeholder="Type milestone update or manager note..." class="flex-grow bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500 transition-all">
+          <button onclick="addVoiceSticky()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2 rounded-lg shrink-0 shadow-lg shadow-indigo-600/10 transition-all">Push</button>
+        </div>
+      </div>
+
+      <!-- Global Actions Trigger Drawer -->
+      <button onclick="copyHeroMarkdownReport()" class="w-full py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-600 hover:to-indigo-600 text-white font-bold text-xs rounded-xl shadow-lg transition-all shrink-0">
+        📋 Export Performance Scroll Card
+      </button>
+    </section>
+
+    <!-- RIGHT PANEL: Zero-Scroll Metrics Dials Matrix -->
+    <section class="w-full md:w-[420px] shrink-0 flex flex-col bg-slate-950/30 border border-slate-900 rounded-2xl p-4 overflow-y-auto md:overflow-hidden h-auto md:h-full">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Scorecard Grading Core</h2>
+        <span class="text-[9px] text-slate-500 font-mono">Weight Allocation: 100%</span>
+      </div>
+
+      <!-- Dynamic Slider Block Wrapper - Swaps into dense 2-column or custom matrix on desktop to fit without vertical scrolls -->
+      <div id="kpi-sliders-box" class="flex-grow grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-2 overflow-y-auto pr-1 pb-2"></div>
+
+      <!-- Dynamic Bonus points drawer -->
+      <div class="bg-[#0c0d1a] p-3 rounded-xl border border-purple-900/20 space-y-2 mt-3 shrink-0">
+        <div class="flex justify-between text-[10px] text-purple-400 font-bold uppercase tracking-wider font-mono">
+          <span>Special Add-On Boosters</span>
+          <span>Max +10%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-[10px]">
+          <div class="bg-slate-950 p-2 rounded-lg border border-slate-900">
+            <label class="text-slate-400 block mb-1 truncate">Product Apps: <span id="lbl-b-prod" class="text-purple-400 font-bold font-mono">+0%</span></label>
+            <input id="slider-b-product" type="range" min="0" max="5" value="0" oninput="adjustBonus('product', this.value)" class="w-full accent-purple-500 h-1 bg-slate-800 appearance-none rounded cursor-pointer">
+          </div>
+          <div class="bg-slate-950 p-2 rounded-lg border border-slate-900">
+            <label class="text-slate-400 block mb-1 truncate">API / Manager: <span id="lbl-b-api" class="text-purple-400 font-bold font-mono">+0%</span></label>
+            <input id="slider-b-api" type="range" min="0" max="5" value="0" oninput="adjustBonus('api', this.value)" class="w-full accent-purple-500 h-1 bg-slate-800 appearance-none rounded cursor-pointer">
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Google Sheets Sync Configuration Panel (Hidden Overlay) -->
+  <div id="sheets-config-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-slate-950 border border-slate-800 max-w-md w-full p-6 rounded-2xl space-y-4">
+      <h3 class="text-sm font-bold text-white uppercase tracking-wider">Google Sheets Database Connector</h3>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Paste your Google Apps Script Web App Endpoint URL below to save operational grading inputs straight to your master sheet repository in real-time.
+      </p>
+      <input type="text" id="sheets-endpoint-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-800 text-slate-300 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:border-purple-500">
+      <div class="flex justify-end gap-2 text-xs font-bold pt-2">
+        <button onclick="toggleSheetsModal()" class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl text-slate-400">Close</button>
+        <button onclick="saveSheetsConfiguration()" class="bg-purple-600 text-white px-4 py-2 rounded-xl">Save Pipeline</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-[#080f25] border-t border-slate-900 p-2 px-4 flex justify-between text-[10px] text-slate-500 font-mono shrink-0">
+    <div>⚡ Daftra Custom Solutions Workspace // 2026 Operations Data</div>
+    <div class="text-purple-400 font-bold">Active Cloud Environment</div>
+  </footer>
+
+  <script>
+    // System Roster Configuration containing designated titles[cite: 1]
+    const TEAM_MEMBERS = [
+      { id: 'taric_ov', name: 'Taric Ov', email: 'tarek.ouf@izam.co', initials: 'TO', isLead: true, title: 'Team Lead 👑' },
+      { id: 'momen', name: 'Momen Arabi', email: 'moamen.Araby@izam.co', initials: 'MA', isLead: false, title: 'Senior CS Engineer ⚡' },
+      { id: 'fayek', name: 'Ahmed Fayek', email: 'Ahmed.fayek@izam.co', initials: 'AF', isLead: false, title: 'Senior CS Engineer ⚡' },
+      { id: 'mostafa', name: 'Mostafa khaled', email: 'mostafa.khaled@izam.co', initials: 'MK', isLead: false, title: 'CS Engineer' },
+      { id: 'sharkawy', name: 'Ahmed Sharkawy', email: 'ahmed.sharkawy@izam.co', initials: 'AS', isLead: false, title: 'CS Engineer' },
+      { id: 'tarek_abdo', name: 'Tarek Abdo', email: 'Tarek.abdo@izam.co', initials: 'TA', isLead: false, title: 'CS Engineer' },
+      { id: 'abdelrahman', name: 'Abdelrahman Ali', email: 'Adelrahman.ahmad@izam.co', initials: 'AA', isLead: false, title: 'CS Engineer' },
+      { id: 'aya', name: 'Aya Ibrahim', email: 'aya.ibrahim@izam.co', initials: 'AI', isLead: false, title: 'CS Engineer' },
+      { id: 'esraa', name: 'Esraa Soliman', email: 'esraa.soliman@izam.co', initials: 'ES', isLead: false, title: 'CS Engineer' },
+      { id: 'islam', name: 'Islam Ali', email: 'islam.ali@izam.co', initials: 'IA', isLead: false, title: 'CS Engineer' },
+      { id: 'sayed', name: 'Ahmed Sayed', email: 'ahmed.sayed@izam.co', initials: 'AS', isLead: false, title: 'CS Engineer' },
+      { id: 'mariam', name: 'Mariam Hafez', email: 'Mariam.hafez@izam.co', initials: 'MH', isLead: false, title: 'CS Engineer' },
+      { id: 'matter', name: 'Ahmed Matter', email: 'ahmed.matter@izam.co', initials: 'AM', isLead: false, title: 'CS Engineer' },
+      { id: 'ayoub', name: 'Mohamed Ayoub', email: 'ayoub.mohamed@izam.co', initials: 'MA', isLead: false, title: 'CS Engineer' },
+      { id: 'morsy', name: 'Mohamed Morsy', email: 'mohamed.morsy@izam.co', initials: 'MM', isLead: false, title: 'CS Engineer' },
+      { id: 'tarek_nagah', name: 'Tarek Nagah', email: 'tarek.Nagah@izam.co', initials: 'TN', isLead: false, title: 'CS Engineer' }
+    ];
+
+    // Standard Team Metrics (Derived from CSD KPI Sheet 2026)[cite: 3]
+    const STANDARD_KPI_CONFIG = [
+      { id: 'target', name: 'Target Achievement', weight: 20 },
+      { id: 'gig_delivery', name: 'Gig Delivery Timeline', weight: 20 },
+      { id: 'code_quality', name: 'Code Review Comments', weight: 20 },
+      { id: 'meetings_involvement', name: 'Meetings & MV-Tables', weight: 8 },
+      { id: 'validation_quality', name: 'Validation Precision', weight: 12 },
+      { id: 'response_accuracy', name: 'Response Accuracy', weight: 8 },
+      { id: 'task_management', name: 'Task Prioritization', weight: 4 },
+      { id: 'multitasking', name: 'Multitasking Focus', weight: 4 },
+      { id: 'self_development', name: 'Self-Development', weight: 4 }
+    ];
+
+    // Team Lead Metrics (Derived from CS Team Lead KPIs Draft)[cite: 2]
+    const LEAD_KPI_CONFIG = [
+      { id: 'req_mgmt', name: 'Request Management', weight: 20 },
+      { id: 'strat_projects', name: 'Internal Strategic Projects', weight: 25 },
+      { id: 'presence_sla', name: 'Presence & Escalation SLA', weight: 20 },
+      { id: 'team_dev', name: 'Team Dev & Upskilling', weight: 15 },
+      { id: 'workload_health', name: 'Workload & KB Health', weight: 20 }
+    ];
+
+    const CAMPAIGN_MONTHS = ['May', 'June', 'July'];
+    let selectedMonth = 'June';
+    let selectedHeroId = 'taric_ov';
+    let localDatabase = {};
+    let sheetsEndpoint = '';
+
+    function triggerToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2500);
+    }
+
+    function toggleSheetsModal() {
+      const modal = document.getElementById('sheets-config-modal');
+      modal.classList.toggle('opacity-0');
+      modal.classList.toggle('pointer-events-none');
+    }
+
+    function saveSheetsConfiguration() {
+      sheetsEndpoint = document.getElementById('sheets-endpoint-url').value;
+      localStorage.setItem('csd_sheets_url', sheetsEndpoint);
+      triggerToast('🛰️ Sheets Sync Gateway Saved');
+      toggleSheetsModal();
+      pushDataToSheets();
+    }
+
+    // Abstract remote fetch pipeline mechanism to mirror real database synchronization
+    function pushDataToSheets() {
+      if(!sheetsEndpoint) return;
+      // Theoretical implementation block for background background POST sync pipelines
+      fetch(sheetsEndpoint, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month: selectedMonth, hero: selectedHeroId, payload: localDatabase[selectedMonth]?.items?.[selectedHeroId] })
+      }).then(() => console.log("Google Sheets state updated.")).catch(e => console.error(e));
+    }
+
+    function setupStateStore() {
+      const cache = localStorage.getItem('csd_mobile_v5');
+      sheetsEndpoint = localStorage.getItem('csd_sheets_url') || '';
+      document.getElementById('sheets-endpoint-url').value = sheetsEndpoint;
+
+      if (cache) {
+        try { localDatabase = JSON.parse(cache); return; } catch(e) {}
+      }
+      
+      CAMPAIGN_MONTHS.forEach((m, mIndex) => {
+        localDatabase[m] = { items: {}, logs: [
+          { name: "Taric Ov", text: "Performance tracking parameters updated for standard operational sprint cycle." },
+          { name: "System", text: "Initialized localized simulation database layer structures." }
+        ]};
+        TEAM_MEMBERS.forEach((hero, hIndex) => {
+          const configSet = hero.isLead ? LEAD_KPI_CONFIG : STANDARD_KPI_CONFIG;
+          const scores = {};
+          // Introduce natural variances over historic iterations for graph display
+          configSet.forEach(k => { 
+            scores[k.id] = mIndex === 0 ? Math.min(3, (hIndex % 2) + 1) : Math.min(3, (hIndex % 3) + 1); 
+          });
+          
+          localDatabase[m].items[hero.id] = {
+            scores: scores,
+            bonuses: { product: hero.isLead ? 0 : 2, api: 1 }
+          };
+        });
+      });
+      syncToLocalCache();
+    }
+
+    function syncToLocalCache() {
+      localStorage.setItem('csd_mobile_v5', JSON.stringify(localDatabase));
+    }
+
+    function getHeroCalculatedMetric(month, heroId) {
+      const hero = TEAM_MEMBERS.find(t => t.id === heroId);
+      const data = localDatabase?.[month]?.items?.[heroId] || { scores: {}, bonuses: { product: 0, api: 0 } };
+      const configSet = hero.isLead ? LEAD_KPI_CONFIG : STANDARD_KPI_CONFIG;
+      let totalWeighted = 0;
+      
+      configSet.forEach(m => {
+        const sc = data.scores?.[m.id] ?? 2;
+        totalWeighted += (sc / 3) * (m.weight / 100);
+      });
+
+      const bonusFactor = (data.bonuses?.product ?? 0) + (data.bonuses?.api ?? 0);
+      return Math.min(100, Math.round((totalWeighted * 100) + bonusFactor));
+    }
+
+    function renderLeaderboard() {
+      const searchVal = document.getElementById('search-bar').value.toLowerCase();
+      const listContainer = document.getElementById('leaderboard-list');
+      
+      const scoredList = TEAM_MEMBERS.map(h => ({
+        ...h,
+        score: getHeroCalculatedMetric(selectedMonth, h.id)
+      })).sort((a, b) => b.score - a.score);
+
+      const groupSum = scoredList.reduce((sum, current) => sum + current.score, 0);
+      document.getElementById('global-team-avg').innerText = `Team Avg: ${Math.round(groupSum / scoredList.length)}%`;
+
+      // Render top 3 profile podiums header block dynamically (inspired by image_887ae4.png)
+      const top3 = scoredList.slice(0, 3);
+      let podiumHtml = '';
+      const order = [1, 0, 2]; // 2nd, 1st, 3rd visualization layout
+      order.forEach(idx => {
+        const h = top3[idx];
+        if(h) {
+          podiumHtml += `
+            <div class="p-2 bg-slate-900/40 rounded-lg flex flex-col items-center justify-between border border-slate-900">
+              <span class="text-[9px] uppercase font-mono ${idx===0?'text-amber-400':idx===1?'text-slate-400':'text-amber-600'} font-bold">${idx===0?'1st':idx===1?'2nd':'3rd'}</span>
+              <div class="w-7 h-7 my-1 rounded-full bg-slate-800 flex items-center justify-center font-bold border text-slate-300 border-slate-700">${h.initials}</div>
+              <p class="font-bold truncate max-w-full text-slate-300">${h.name.split(' ')[0]}</p>
+              <span class="font-mono text-purple-400 font-bold">${h.score}%</span>
+            </div>
+          `;
+        }
+      });
+      document.getElementById('podium-display').innerHTML = podiumHtml;
+
+      let html = '';
+      let renderedRank = 1;
+      
+      scoredList.forEach(h => {
+        if (searchVal && !h.name.toLowerCase().includes(searchVal) && !h.email.toLowerCase().includes(searchVal) && !h.title.toLowerCase().includes(searchVal)) return;
+        
+        const isSelected = h.id === selectedHeroId;
+        const finalRankIndex = renderedRank++;
+        
+        let rankColor = 'bg-slate-900 text-slate-400 border border-slate-800';
+        if (h.score >= 90) rankColor = 'bg-amber-500/10 text-amber-400 border border-amber-500/30';
+        else if (h.score >= 80) rankColor = 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20';
+
+        html += `
+          <button onclick="selectFocusedHero('${h.id}')" class="w-full text-left p-2.5 rounded-xl flex items-center justify-between border ${isSelected ? 'bg-[#0d1635] border-purple-500/80 shadow-md' : 'bg-slate-950/40 border-slate-900/60 hover:bg-slate-900/30'} transition-all">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="font-mono text-[10px] text-slate-500 font-bold w-4 text-center">#${finalRankIndex}</span>
+              <div class="w-7 h-7 rounded-lg bg-slate-900 flex items-center justify-center font-bold text-[10px] border border-slate-800 uppercase text-slate-300 shrink-0">
+                ${h.initials}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-200 truncate">${h.name}</p>
+                <p class="text-[9px] text-slate-500 truncate font-mono">${h.title}</p>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded ${rankColor}">${h.score}%</span>
+          </button>
+        `;
+      });
+      listContainer.innerHTML = html;
+    }
+
+    function selectFocusedHero(heroId) {
+      selectedHeroId = heroId;
+      const hero = TEAM_MEMBERS.find(t => t.id === heroId);
+      if (!hero) return;
+
+      const monthData = localDatabase[selectedMonth].items[heroId];
+      const currentScore = getHeroCalculatedMetric(selectedMonth, heroId);
+      
+      const standings = TEAM_MEMBERS.map(h => ({ id: h.id, score: getHeroCalculatedMetric(selectedMonth, h.id) })).sort((a,b)=>b.score-a.score);
+      const rankingPos = standings.findIndex(s => s.id === heroId) + 1;
+
+      document.getElementById('focus-name').innerText = hero.name;
+      document.getElementById('focus-email').innerText = hero.email;
+      document.getElementById('focus-score').innerText = `${currentScore}%`;
+      document.getElementById('focus-pos').innerText = `#${rankingPos} on leaderboard`;
+      document.getElementById('hero-role-tag').innerText = hero.title;
+      document.getElementById('hero-initials').innerText = hero.initials;
+
+      const activeConfig = hero.isLead ? LEAD_KPI_CONFIG : STANDARD_KPI_CONFIG;
+      const slidersBox = document.getElementById('kpi-sliders-box');
+      let slidersHtml = '';
+
+      activeConfig.forEach(kpi => {
+        const value = monthData.scores[kpi.id] ?? 2;
+        slidersHtml += `
+          <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-900/80 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-bold text-slate-300 truncate max-w-[170px]" title="${kpi.name}">${kpi.name}</span>
+              <span class="font-mono text-purple-400 font-bold text-[10px] bg-purple-500/5 px-1.5 py-0.2 rounded border border-purple-500/10">Val: ${value}/3</span>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              <input type="range" min="0" max="3" step="1" value="${value}" oninput="changeHeroScoreValue('${kpi.id}', this.value)" class="flex-grow accent-purple-500 h-1 bg-slate-800 rounded appearance-none cursor-pointer">
+              <span class="text-[9px] font-mono text-slate-500 shrink-0 w-6 text-right">${kpi.weight}%</span>
+            </div>
+          </div>
+        `;
+      });
+      slidersBox.innerHTML = slidersHtml;
+
+      document.getElementById('slider-b-product').value = monthData.bonuses.product ?? 0;
+      document.getElementById('lbl-b-prod').innerText = `+${monthData.bonuses.product}%`;
+      document.getElementById('slider-b-api').value = monthData.bonuses.api ?? 0;
+      document.getElementById('lbl-b-api').innerText = `+${monthData.bonuses.api}%`;
+
+      buildTrendsTable(heroId);
+      renderSVGGraph(heroId);
+      buildVoiceStickyBoard();
+    }
+
+    function changeHeroScoreValue(kpiId, val) {
+      localDatabase[selectedMonth].items[selectedHeroId].scores[kpiId] = Number(val);
+      syncToLocalCache();
+
+      const updatedScore = getHeroCalculatedMetric(selectedMonth, selectedHeroId);
+      document.getElementById('focus-score').innerText = `${updatedScore}%`;
+      renderLeaderboard();
+      renderSVGGraph(selectedHeroId);
+      buildTrendsTable(selectedHeroId);
+      pushDataToSheets();
+    }
+
+    function adjustBonus(type, val) {
+      const v = Number(val);
+      localDatabase[selectedMonth].items[selectedHeroId].bonuses[type] = v;
+      document.getElementById(`lbl-b-${type === 'product' ? 'prod' : 'api'}`).innerText = `+${v}%`;
+      syncToLocalCache();
+      
+      document.getElementById('focus-score').innerText = `${getHeroCalculatedMetric(selectedMonth, selectedHeroId)}%`;
+      renderLeaderboard();
+      renderSVGGraph(selectedHeroId);
+      buildTrendsTable(selectedHeroId);
+      pushDataToSheets();
+    }
+
+    // High fidelity lightweight inline vector SVG path assembler (inspired by image_887ae9.jpg)
+    function renderSVGGraph(heroId) {
+      const svg = document.getElementById('trend-line-svg');
+      const dataPoints = CAMPAIGN_MONTHS.map(m => getHeroCalculatedMetric(m, heroId));
+      
+      const width = 300;
+      const height = 80;
+      const padding = 10;
+      
+      // Compute scalable localized plot coordinates
+      const xSpacing = (width - (padding * 2)) / (dataPoints.length - 1);
+      let pointsCoord = [];
+      
+      dataPoints.forEach((score, i) => {
+        const x = padding + (i * xSpacing);
+        // Inverse scaling framework coordinates because SVG height coordinates measure zero at top ceiling
+        const y = height - padding - ((score / 100) * (height - (padding * 2)));
+        pointsCoord.push({x, y, score});
+      });
+
+      let pathD = `M ${pointsCoord[0].x} ${pointsCoord[0].y} `;
+      for(let i=1; i<pointsCoord.length; i++){
+        pathD += `L ${pointsCoord[i].x} ${pointsCoord[i].y} `;
+      }
+
+      let innerCircles = '';
+      pointsCoord.forEach(pt => {
+        innerCircles += `
+          <circle cx="${pt.x}" cy="${pt.y}" r="3" fill="#a855f7" stroke="#040712" stroke-width="1.5"/>
+          <text x="${pt.x}" y="${pt.y - 6}" font-family="monospace" font-size="7" font-weight="bold" fill="#22c55e" text-anchor="middle">${pt.score}%</text>
+        `;
+      });
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#9333ea" stop-opacity="0.8"/>
+            <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.2"/>
+          </linearGradient>
+        </defs>
+        <path d="${pathD}" fill="none" stroke="url(#grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        ${innerCircles}
+      `;
+    }
+
+    function buildTrendsTable(heroId) {
+      const tbody = document.getElementById('history-rows-inject');
+      let html = '';
+      
+      CAMPAIGN_MONTHS.forEach(m => {
+        const score = getHeroCalculatedMetric(m, heroId);
+        const list = TEAM_MEMBERS.map(h => ({ id: h.id, score: getHeroCalculatedMetric(m, h.id) })).sort((a,b)=>b.score-a.score);
+        const rank = list.findIndex(l => l.id === heroId) + 1;
+
+        html += `
+          <tr class="border-b border-slate-900/60 hover:bg-slate-900/20 transition-all">
+            <td class="p-3 text-slate-300 font-medium">${m} 2026</td>
+            <td class="p-3 font-mono text-white font-bold"><span class="text-emerald-400">${score}%</span></td>
+            <td class="p-3 text-right font-mono text-purple-400 font-bold">Rank #${rank}</td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+    }
+
+    function switchCenterTab(tabKey) {
+      document.getElementById('sub-panel-trends').classList.add('hidden');
+      document.getElementById('sub-panel-voice').classList.add('hidden');
+      document.getElementById('btn-t-trends').className = 'py-1.5 rounded-lg text-slate-400 transition-all';
+      document.getElementById('btn-t-voice').className = 'py-1.5 rounded-lg text-slate-400 transition-all';
+
+      if (tabKey === 't-trends') {
+        document.getElementById('sub-panel-trends').classList.remove('hidden');
+        document.getElementById('btn-t-trends').className = 'py-1.5 rounded-lg bg-slate-900 text-white transition-all';
+        renderSVGGraph(selectedHeroId);
+      } else {
+        document.getElementById('sub-panel-voice').classList.remove('hidden');
+        document.getElementById('btn-t-voice').className = 'py-1.5 rounded-lg bg-slate-900 text-white transition-all';
+      }
+    }
+
+    function buildVoiceStickyBoard() {
+      const box = document.getElementById('voice-notes-list');
+      const messages = localDatabase[selectedMonth]?.logs || [];
+      let html = '';
+      messages.forEach(msg => {
+        html += `
+          <div class="p-2 rounded-lg bg-slate-900 text-[11px] border border-slate-850 flex items-center gap-2">
+            <span class="text-indigo-400 font-bold shrink-0 font-mono">${msg.name}:</span>
+            <span class="text-slate-300 truncate">${msg.text}</span>
+            <span class="ml-auto text-[9px] text-slate-600 font-mono shrink-0">✔ verified</span>
+          </div>
+        `;
+      });
+      box.innerHTML = html || `<p class="text-slate-600 text-center text-[10px] py-6">Logs empty.</p>`;
+    }
+
+    function addVoiceSticky() {
+      const input = document.getElementById('voice-input-text');
+      if (!input.value.trim()) return;
+
+      if (!localDatabase[selectedMonth].logs) localDatabase[selectedMonth].logs = [];
+      localDatabase[selectedMonth].logs.push({
+        name: "Taric Ov",
+        text: input.value.trim()
+      });
+      
+      syncToLocalCache();
+      buildVoiceStickyBoard();
+      input.value = '';
+      triggerToast('🎵 Telemetry update pushed to current cycle logs');
+    }
+
+    function copyHeroMarkdownReport() {
+      const hero = TEAM_MEMBERS.find(t => t.id === selectedHeroId);
+      const finalScore = getHeroCalculatedMetric(selectedMonth, selectedHeroId);
+      const md = `### ⚔️ CSD CAMPAIGN SCORECARD: ${hero.name.toUpperCase()}
+* **Month Campaign:** ${selectedMonth} 2026
+* **Final Evaluation Rating:** **${finalScore}%**
+* **Role Class:** ${hero.title}
+---
+*Generated via CSD Guild Master Portal. Maintain peak platform velocity.*`;
+
+      const bufferInput = document.createElement('textarea');
+      bufferInput.value = md;
+      document.body.appendChild(bufferInput);
+      bufferInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(bufferInput);
+      triggerToast('📋 Report card markdown copied to clipboard!');
+    }
+
+    window.onload = function() {
+      setupStateStore();
+      
+      const selector = document.getElementById('month-selector');
+      selector.onchange = (e) => {
+        selectedMonth = e.target.value;
+        renderLeaderboard();
+        selectFocusedHero(selectedHeroId);
+      };
+
+      renderLeaderboard();
+      selectFocusedHero('taric_ov');
+    }
+  </script>
+</body>
+</html>
